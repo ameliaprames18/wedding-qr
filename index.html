@@ -176,14 +176,14 @@
 <body>
   <div class="card">
     <div class="hero">
-      <img class="avatar" src="https://placehold.co/200x200/f4e8ea/6e2335?text=A%26A" alt="Foto Pasangan" />
-      <div class="kicker">BUKU TAMU DIGITAL</div>
-      <h1>Alex &amp; Annette</h1>
+      <img id="coupleAvatar" class="avatar" src="https://placehold.co/200x200/f4e8ea/6e2335?text=A%26A" alt="Foto Pasangan" />
+      <div id="kickerTitle" class="kicker">BUKU TAMU DIGITAL</div>
+      <h1 id="coupleTitle">Alex &amp; Annette</h1>
       <div class="divider"></div>
       <p class="subtitle">Terima kasih atas kehadiran dan doa restu Anda di hari bahagia kami.</p>
     </div>
 
-    <div class="info-box">
+    <div id="eventInfo" class="info-box">
       <strong>Tanggal:</strong> Minggu, 31 Desember 2026<br />
       <strong>Lokasi:</strong> Grand Ballroom Ritz Carlton
     </div>
@@ -223,6 +223,37 @@
     const form = document.getElementById("guestForm");
     const statusEl = document.getElementById("status");
     const ticketEl = document.getElementById("ticket");
+
+    async function loadEventConfig() {
+      const { data, error } = await db
+        .from("event_settings")
+        .select("groom_name, bride_name, event_date, venue_name, guestbook_title, accent_color, avatar_url, guestbook_enabled")
+        .eq("id", 1)
+        .maybeSingle();
+
+      if (error || !data) return;
+
+      if (data.accent_color) {
+        document.documentElement.style.setProperty("--accent", data.accent_color);
+      }
+      if (data.avatar_url) {
+        document.getElementById("coupleAvatar").src = data.avatar_url;
+      }
+
+      const title = (data.guestbook_title || "Buku Tamu Digital").toUpperCase();
+      const couple = `${data.groom_name || "Alex"} & ${data.bride_name || "Annette"}`;
+
+      document.title = `${data.guestbook_title || "Buku Tamu Digital"} - ${couple}`;
+      document.getElementById("kickerTitle").textContent = title;
+      document.getElementById("coupleTitle").textContent = couple;
+      document.getElementById("eventInfo").innerHTML =
+        `<strong>Tanggal:</strong> ${data.event_date || "-"}<br /><strong>Lokasi:</strong> ${data.venue_name || "-"}`;
+
+      if (data.guestbook_enabled === false) {
+        form.style.display = "none";
+        statusEl.textContent = "Pengisian buku tamu sedang ditutup sementara oleh penyelenggara.";
+      }
+    }
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -268,6 +299,8 @@
       ticketEl.style.display = "block";
       form.reset();
     });
+
+    loadEventConfig();
   </script>
 </body>
 </html>
