@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scanner Kru - Klaim Souvenir &amp; Konsumsi</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    :root {
+      --bg: #f6eff0;
+      --card: #fdfafa;
+      --border: #dec7cc;
+      --text: #2a151b;
+      --muted: #664952;
+      --accent: #6e2335;
+      --ok-bg: #dcfce7;
+      --ok-tx: #166534;
+      --err-bg: #fee2e2;
+      --err-tx: #991b1b;
+      --warn-bg: #fef3c7;
+      --warn-tx: #92400e;
+    }
+    body {
+      margin: 0;
+      padding: 18px 14px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+    }
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-sizing: border-box;
+      box-shadow: 0 12px 30px rgba(42, 21, 27, 0.08);
+    }
+    h2 { margin: 0 0 4px; font-size: 20px; }
+    .sub { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+    .mode-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .mode-btn {
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    #reader {
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #f4e8ea;
+      min-height: 220px;
+      margin-bottom: 12px;
+    }
+    .manual-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    input {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+    }
+    button.primary {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: none;
+      background: var(--text);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .result {
+      padding: 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.5;
+      display: none;
+    }
+    .ok { background: var(--ok-bg); color: var(--ok-tx); border: 1px solid #86efac; }
+    .err { background: var(--err-bg); color: var(--err-tx); border: 1px solid #fca5a5; }
+    .warn { background: var(--warn-bg); color: var(--warn-tx); border: 1px solid #fcd34d; }
+    .stats {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Scanner Kru Booth</h2>
+    <p class="sub">Pilih pos klaim, lalu scan QR atau ketik kode tiket manual.</p>
+
+    <div class="mode-row">
+      <button type="button" id="btnSouvenir" class="mode-btn active">Pos Souvenir</button>
+      <button type="button" id="btnConsumption" class="mode-btn">Pos Konsumsi</button>
+    </div>
+
+    <div id="reader"></div>
+
+    <div class="manual-row">
+      <input id="manualCode" type="text" placeholder="Contoh: TKT-ABC12" />
+      <button type="button" class="primary" id="btnCheck">Cek &amp; Klaim</button>
+    </div>
+
+    <div id="result" class="result"></div>
+
+    <div class="stats">
+      <span id="statSouvenir">Souvenir: memuat...</span>
+      <span id="statConsumption">Konsumsi: memuat...</span>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://epafplrmoylusssybvzh.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_7ecdnfDX9_EtWEnbRrwlkw_EZh8RbgS";
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Atur kuota awal souvenir di sini sesuai jumlah aslinya
+    const STOCK_VIP = 50;
+    const STOCK_REGULER = 250;
+
+    let mode = "souvenir";
+    let lastScanned = "";
+    let lastScanTime = 0;
+
+    const btnSouvenir = document.getElementById("btnSouvenir");
+    const btnConsumption = document.getElementById("btnConsumption");
+    const resultEl = document.getElementById("result");
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      btnSouvenir.classList.toggle("active", mode === "souvenir");
+      btnConsumption.classList.toggle("active", mode === "consumption");
+      hideResult();
+    }
+
+    function hideResult() {
+      resultEl.style.display = "none";
+      resultEl.className = "result";
+    }
+
+    function showResult(type, html) {
+      resultEl.className = "result " + type;
+      resultEl.innerHTML = html;
+      resultEl.style.display = "block";
+    }
+
+    btnSouvenir.addEventListener("click", () => setMode("souvenir"));
+    btnConsumption.addEventListener("click", () => setMode("consumption"));
+
+    async function refreshStats() {
+      const { data, error } = await db
+        .from("guest")
+        .select("category, souvenir_claimed, consumption_claimed");
+      if (error || !data) return;
+
+      const vipClaimed = data.filter((r) => r.category === "VIP" && r.souvenir_claimed).length;
+      const regClaimed = data.filter((r) => r.category !== "VIP" && r.souvenir_claimed).length;
+      const cCount = data.filter((r) => r.consumption_claimed).length;
+
+      const sisaVip = Math.max(STOCK_VIP - vipClaimed, 0);
+      const sisaReg = Math.max(STOCK_REGULER - regClaimed, 0);
+
+      document.getElementById("statSouvenir").innerHTML =
+        `Sisa Souvenir VIP: <b>${sisaVip}</b>/${STOCK_VIP} &bull; Reguler: <b>${sisaReg}</b>/${STOCK_REGULER}`;
+      document.getElementById("statConsumption").innerHTML =
+        `Konsumsi terambil: <b>${cCount}</b>`;
+    }
+
+    async function processTicket(rawCode) {
+      const code = (rawCode || "").trim().toUpperCase();
+      if (!code) return;
+
+      const now = Date.now();
+      if (code === lastScanned && now - lastScanTime < 2500) return;
+      lastScanned = code;
+      lastScanTime = now;
+
+      showResult("warn", `Mengecek kode <b>${code}</b>...`);
+
+      const { data: guest, error } = await db
+        .from("guest")
+        .select("*")
+        .eq("ticket_code", code)
+        .maybeSingle();
+
+      if (error) {
+        showResult("err", `Gagal cek database: ${error.message}`);
+        return;
+      }
+      if (!guest) {
+        showResult("err", `Kode <b>${code}</b> tidak ditemukan di tabel guest.`);
+        return;
+      }
+
+      const isSouvenir = mode === "souvenir";
+      const claimedField = isSouvenir ? "souvenir_claimed" : "consumption_claimed";
+      const timeField = isSouvenir ? "souvenir_claimed_at" : "consumption_claimed_at";
+      const label = isSouvenir ? "Souvenir" : "Konsumsi";
+
+      if (guest[claimedField]) {
+        const at = guest[timeField]
+          ? new Date(guest[timeField]).toLocaleTimeString("id-ID")
+          : "waktu tidak tercatat";
+        showResult(
+          "err",
+          `<b>SUDAH DIAMBIL!</b><br>Tamu: <b>${guest.name}</b><br>Kategori: <b>${guest.category || "Reguler"}</b><br>Pos: ${label} (jam ${at})`
+        );
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const { error: updErr } = await db
+        .from("guest")
+        .update({ [claimedField]: true, [timeField]: nowIso })
+        .eq("id", guest.id);
+
+      if (updErr) {
+        showResult("err", `Gagal update klaim: ${updErr.message}`);
+        return;
+      }
+
+      showResult(
+        "ok",
+        `<b>BOLEH AMBIL ${label.toUpperCase()}!</b><br>Tamu: <b>${guest.name}</b><br>Kategori: <b>${guest.category || "Reguler"}</b>`
+      );
+      refreshStats();
+    }
+
+    document.getElementById("btnCheck").addEventListener("click", () => {
+      processTicket(document.getElementById("manualCode").value);
+    });
+
+    if (window.Html5Qrcode) {
+      const scanner = new Html5Qrcode("reader");
+      scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 200, height: 200 } },
+        (decodedText) => processTicket(decodedText),
+        () => {}
+      ).catch(() => {
+        document.getElementById("reader").innerHTML =
+          '<div style="padding:18px;font-size:13px;color:#664952;text-align:center;">Kamera belum aktif (normal jika dibuka dari file lokal). Gunakan input kode manual di bawah, atau upload ke HTTPS untuk tes kamera HP.</div>';
+      });
+    }
+
+    refreshStats();
+  </script>
+</body>
+</html>
