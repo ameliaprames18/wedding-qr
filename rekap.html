@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rekap Wedding — Alex &amp; Annette</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f6eff0;
+      --card: #fdfafa;
+      --box: #f4e8ea;
+      --border: #dec7cc;
+      --text: #2a151b;
+      --muted: #664952;
+      --accent: #6e2335;
+      --accent-dark: #4f1624;
+      --gold: #c29a53;
+      --ok-bg: #dcfce7;
+      --ok-tx: #166534;
+      --err-bg: #fee2e2;
+      --err-tx: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at top, rgba(194, 154, 83, 0.14), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+    }
+    #loginView {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 26px;
+      box-shadow: 0 18px 40px rgba(42, 21, 27, 0.08);
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .login-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--gold), var(--accent), var(--gold));
+    }
+    .ring-icon {
+      width: 60px;
+      height: 60px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      border: 1.5px solid var(--gold);
+      background: var(--box);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      font-size: 24px;
+    }
+    .kicker {
+      font-size: 11px;
+      letter-spacing: 2.2px;
+      font-weight: 700;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+    .login-card h1 {
+      margin: 0 0 22px;
+      font-family: Georgia, serif;
+      font-size: 28px;
+      font-weight: 500;
+    }
+    label {
+      display: block;
+      text-align: left;
+      font-size: 13px;
+      font-weight: 600;
+      margin: 12px 0 6px;
+    }
+    input, select {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 14px;
+    }
+    .btn {
+      padding: 10px 16px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .btn-primary {
+      width: 100%;
+      margin-top: 20px;
+      padding: 12px;
+      border: none;
+      background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+      color: #fff;
+      font-size: 14px;
+    }
+    .btn-gold {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #fff;
+    }
+    .btn-danger-outline {
+      border-color: #fca5a5;
+      color: var(--err-tx);
+      background: #fff;
+    }
+    .msg-err {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--err-tx);
+      min-height: 18px;
+    }
+    #appView {
+      display: none;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 14px 34px rgba(42, 21, 27, 0.06);
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1.5px solid var(--gold);
+      background: var(--box);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .brand h2 { margin: 0; font-family: Georgia, serif; font-size: 24px; font-weight: 500; }
+    .brand small { color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin: 20px 0;
+    }
+    .stat-box {
+      background: var(--box);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+    }
+    .stat-num {
+      font-family: Georgia, serif;
+      font-size: 28px;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .quota-box {
+      margin: 16px 0;
+      padding: 16px;
+      border-radius: 14px;
+      background: var(--box);
+      border: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+    .filters {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr auto;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 760px) {
+      .quota-box, .filters { grid-template-columns: 1fr; }
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: #fff;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      padding: 11px 12px;
+      border-bottom: 1px solid #f0e4e7;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: var(--box);
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+    }
+    .pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .pill-vip { background: #fef3c7; color: #92400e; }
+    .pill-reg { background: var(--box); color: var(--accent); }
+    .pill-ok { background: var(--ok-bg); color: var(--ok-tx); }
+    .pill-no { background: #f3f4f6; color: #6b7280; }
+    .btn-sm { padding: 5px 9px; font-size: 11px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <section id="loginView">
+    <form class="login-card" id="loginForm">
+      <div class="ring-icon">&#9737;</div>
+      <div class="kicker">PANEL ADMIN</div>
+      <h1>Login Rekap Wedding</h1>
+
+      <label for="email">Email Admin</label>
+      <input id="email" type="email" required autocomplete="username" placeholder="admin@email.com" />
+
+      <label for="password">Password</label>
+      <input id="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
+
+      <button type="submit" class="btn btn-primary">Masuk</button>
+      <div id="loginError" class="msg-err"></div>
+    </form>
+  </section>
+
+  <section id="appView">
+    <div class="panel">
+      <div class="topbar">
+        <div class="brand">
+          <div class="brand-badge">A&amp;A</div>
+          <div>
+            <h2>Rekap Wedding — Alex &amp; Annette</h2>
+            <small id="adminEmail">Wedding Guestbook — Admin</small>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn" id="btnRefresh">Refresh</button>
+          <button type="button" class="btn btn-gold" id="btnExport">Export CSV</button>
+          <button type="button" class="btn btn-danger-outline" id="btnLogout">Keluar</button>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-num" id="stTotal">0</div>
+          <div class="stat-label">Total Tamu Masuk</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stVip">0</div>
+          <div class="stat-label">Tamu VIP (Sisa: <span id="stSisaVip">50</span>)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stReg">0</div>
+          <div class="stat-label">Tamu Reguler (Sisa: <span id="stSisaReg">250</span>)</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stSouvenir">0</div>
+          <div class="stat-label">Souvenir Terambil</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stConsumption">0</div>
+          <div class="stat-label">Konsumsi Terambil</div>
+        </div>
+      </div>
+
+      <div class="quota-box">
+        <div>
+          <label for="inputStockVip" style="margin-top:0;">Kuota Total Souvenir VIP</label>
+          <input id="inputStockVip" type="number" min="0" value="50" />
+        </div>
+        <div>
+          <label for="inputStockReg" style="margin-top:0;">Kuota Total Souvenir Reguler</label>
+          <input id="inputStockReg" type="number" min="0" value="250" />
+        </div>
+        <div>
+          <button type="button" class="btn btn-gold" id="btnSaveQuota">Simpan Kuota</button>
+        </div>
+      </div>
+
+      <div class="filters">
+        <input id="searchInput" type="text" placeholder="Cari nama, kode tiket, atau ucapan..." />
+        <select id="filterCategory">
+          <option value="ALL">Semua Kategori</option>
+          <option value="VIP">VIP</option>
+          <option value="Reguler">Reguler</option>
+        </select>
+        <select id="filterClaim">
+          <option value="ALL">Semua Status Klaim</option>
+          <option value="SOUVENIR_OK">Souvenir Sudah Diambil</option>
+          <option value="SOUVENIR_NO">Souvenir Belum Diambil</option>
+          <option value="CONS_OK">Konsumsi Sudah Diambil</option>
+        </select>
+        <button type="button" class="btn" id="btnReset">Reset</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Kode</th>
+              <th>Nama</th>
+              <th>Kategori</th>
+              <th>Souvenir</th>
+              <th>Konsumsi</th>
+              <th>Ucapan &amp; Doa</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="guestRows">
+            <tr><td colspan="8" style="text-align:center;color:#664952;">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const SUPABASE_URL = "https://epafplrmoylusssybvzh.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_7ecdnfDX9_EtWEnbRrwlkw_EZh8RbgS";
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let stockVip = 50;
+    let stockReguler = 250;
+    let allGuests = [];
+
+    const loginView = document.getElementById("loginView");
+    const appView = document.getElementById("appView");
+    const loginError = document.getElementById("loginError");
+
+    function setAuthenticatedUI(session) {
+      if (session && session.user) {
+        loginView.style.display = "none";
+        appView.style.display = "block";
+        document.getElementById("adminEmail").textContent = `Admin: ${session.user.email}`;
+        loadGuests();
+      } else {
+        appView.style.display = "none";
+        loginView.style.display = "flex";
+      }
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginError.textContent = "Memeriksa akun...";
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      const { data, error } = await db.auth.signInWithPassword({ email, password });
+      if (error) {
+        loginError.textContent = "Login gagal: " + error.message;
+        return;
+      }
+      loginError.textContent = "";
+      setAuthenticatedUI(data.session);
+    });
+
+    document.getElementById("btnLogout").addEventListener("click", async () => {
+      await db.auth.signOut();
+      setAuthenticatedUI(null);
+    });
+
+    async function loadSettings() {
+      const { data, error } = await db
+        .from("event_settings")
+        .select("stock_vip, stock_reguler")
+        .eq("id", 1)
+        .maybeSingle();
+
+      if (!error && data) {
+        stockVip = Number(data.stock_vip ?? 50);
+        stockReguler = Number(data.stock_reguler ?? 250);
+        document.getElementById("inputStockVip").value = stockVip;
+        document.getElementById("inputStockReg").value = stockReguler;
+      }
+    }
+
+    document.getElementById("btnSaveQuota").addEventListener("click", async () => {
+      const nextVip = Math.max(0, parseInt(document.getElementById("inputStockVip").value, 10) || 0);
+      const nextReg = Math.max(0, parseInt(document.getElementById("inputStockReg").value, 10) || 0);
+
+      const { error } = await db
+        .from("event_settings")
+        .upsert({
+          id: 1,
+          stock_vip: nextVip,
+          stock_reguler: nextReg,
+          updated_at: new Date().toISOString()
+        });
+
+      if (error) {
+        alert("Gagal simpan kuota: " + error.message);
+        return;
+      }
+
+      stockVip = nextVip;
+      stockReguler = nextReg;
+      renderStats();
+      alert("Kuota souvenir tersimpan dan langsung berlaku di Scanner Kru.");
+    });
+
+    async function loadGuests() {
+      const tbody = document.getElementById("guestRows");
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:#664952;">Memuat data...</td></tr>`;
+
+      await loadSettings();
+
+      const { data, error } = await db
+        .from("guest")
+        .select("*")
+        .order("id", { ascending: false });
+
+      if (error) {
+        tbody.innerHTML = `<tr><td colspan="8" style="color:#991b1b;">Gagal memuat: ${error.message}</td></tr>`;
+        return;
+      }
+
+      allGuests = data || [];
+      renderStats();
+      renderTable();
+    }
+
+    function renderStats() {
+      const total = allGuests.length;
+      const vipList = allGuests.filter((g) => g.category === "VIP");
+      const regList = allGuests.filter((g) => g.category !== "VIP");
+
+      const vipClaimed = vipList.filter((g) => g.souvenir_claimed).length;
+      const regClaimed = regList.filter((g) => g.souvenir_claimed).length;
+      const souvenirTotal = allGuests.filter((g) => g.souvenir_claimed).length;
+      const consTotal = allGuests.filter((g) => g.consumption_claimed).length;
+
+      document.getElementById("stTotal").textContent = total;
+      document.getElementById("stVip").textContent = vipList.length;
+      document.getElementById("stReg").textContent = regList.length;
+      document.getElementById("stSisaVip").textContent = Math.max(stockVip - vipClaimed, 0);
+      document.getElementById("stSisaReg").textContent = Math.max(stockReguler - regClaimed, 0);
+      document.getElementById("stSouvenir").textContent = souvenirTotal;
+      document.getElementById("stConsumption").textContent = consTotal;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderTable() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const cat = document.getElementById("filterCategory").value;
+      const claim = document.getElementById("filterClaim").value;
+
+      const filtered = allGuests.filter((g) => {
+        const matchText =
+          !q ||
+          (g.name || "").toLowerCase().includes(q) ||
+          (g.ticket_code || "").toLowerCase().includes(q) ||
+          (g.wish || "").toLowerCase().includes(q);
+        const matchCat = cat === "ALL" || (g.category || "Reguler") === cat;
+        const matchClaim =
+          claim === "ALL" ||
+          (claim === "SOUVENIR_OK" && g.souvenir_claimed) ||
+          (claim === "SOUVENIR_NO" && !g.souvenir_claimed) ||
+          (claim === "CONS_OK" && g.consumption_claimed);
+        return matchText && matchCat && matchClaim;
+      });
+
+      const tbody = document.getElementById("guestRows");
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:#664952;">Tidak ada data sesuai filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map((g, idx) => {
+        const isVip = g.category === "VIP";
+        const catPill = `<span class="pill ${isVip ? "pill-vip" : "pill-reg"}">${escapeHtml(g.category || "Reguler")}</span>`;
+        const souPill = g.souvenir_claimed
+          ? `<span class="pill pill-ok">Sudah</span>`
+          : `<span class="pill pill-no">Belum</span>`;
+        const conPill = g.consumption_claimed
+          ? `<span class="pill pill-ok">Sudah</span>`
+          : `<span class="pill pill-no">Belum</span>`;
+
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><b>${escapeHtml(g.ticket_code)}</b></td>
+            <td>${escapeHtml(g.name)}</td>
+            <td>${catPill}</td>
+            <td>${souPill}</td>
+            <td>${conPill}</td>
+            <td>${escapeHtml(g.wish || "-")}</td>
+            <td>
+              <button type="button" class="btn btn-sm btn-danger-outline" onclick="deleteGuest(${g.id}, '${escapeHtml(g.name)}')">Hapus</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    window.deleteGuest = async function (id, name) {
+      if (!confirm(`Hapus data tamu "${name}"?`)) return;
+      const { error } = await db.from("guest").delete().eq("id", id);
+      if (error) {
+        alert("Gagal menghapus: " + error.message);
+        return;
+      }
+      loadGuests();
+    };
+
+    document.getElementById("btnExport").addEventListener("click", () => {
+      const headers = ["ticket_code", "name", "category", "souvenir_claimed", "consumption_claimed", "wish"];
+      const rows = allGuests.map((g) =>
+        headers.map((h) => `"${String(g[h] ?? "").replace(/"/g, '""')}"`).join(",")
+      );
+      const csv = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "rekap-tamu-wedding.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("btnRefresh").addEventListener("click", loadGuests);
+    document.getElementById("searchInput").addEventListener("input", renderTable);
+    document.getElementById("filterCategory").addEventListener("change", renderTable);
+    document.getElementById("filterClaim").addEventListener("change", renderTable);
+    document.getElementById("btnReset").addEventListener("click", () => {
+      document.getElementById("searchInput").value = "";
+      document.getElementById("filterCategory").value = "ALL";
+      document.getElementById("filterClaim").value = "ALL";
+      renderTable();
+    });
+
+    db.auth.getSession().then(({ data }) => setAuthenticatedUI(data.session));
+  </script>
+</body>
+</html>
