@@ -143,10 +143,8 @@
     const SUPABASE_ANON_KEY = "sb_publishable_7ecdnfDX9_EtWEnbRrwlkw_EZh8RbgS";
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    // Atur kuota awal souvenir di sini sesuai jumlah aslinya
-    const STOCK_VIP = 50;
-    const STOCK_REGULER = 250;
-
+    let stockVip = 50;
+    let stockReguler = 250;
     let mode = "souvenir";
     let lastScanned = "";
     let lastScanTime = 0;
@@ -176,7 +174,22 @@
     btnSouvenir.addEventListener("click", () => setMode("souvenir"));
     btnConsumption.addEventListener("click", () => setMode("consumption"));
 
+    async function loadSettings() {
+      const { data, error } = await db
+        .from("event_settings")
+        .select("stock_vip, stock_reguler")
+        .eq("id", 1)
+        .maybeSingle();
+
+      if (!error && data) {
+        stockVip = Number(data.stock_vip ?? 50);
+        stockReguler = Number(data.stock_reguler ?? 250);
+      }
+    }
+
     async function refreshStats() {
+      await loadSettings();
+
       const { data, error } = await db
         .from("guest")
         .select("category, souvenir_claimed, consumption_claimed");
@@ -186,11 +199,11 @@
       const regClaimed = data.filter((r) => r.category !== "VIP" && r.souvenir_claimed).length;
       const cCount = data.filter((r) => r.consumption_claimed).length;
 
-      const sisaVip = Math.max(STOCK_VIP - vipClaimed, 0);
-      const sisaReg = Math.max(STOCK_REGULER - regClaimed, 0);
+      const sisaVip = Math.max(stockVip - vipClaimed, 0);
+      const sisaReg = Math.max(stockReguler - regClaimed, 0);
 
       document.getElementById("statSouvenir").innerHTML =
-        `Sisa Souvenir VIP: <b>${sisaVip}</b>/${STOCK_VIP} &bull; Reguler: <b>${sisaReg}</b>/${STOCK_REGULER}`;
+        `Sisa Souvenir VIP: <b>${sisaVip}</b>/${stockVip} &bull; Reguler: <b>${sisaReg}</b>/${stockReguler}`;
       document.getElementById("statConsumption").innerHTML =
         `Konsumsi terambil: <b>${cCount}</b>`;
     }
@@ -268,7 +281,7 @@
         () => {}
       ).catch(() => {
         document.getElementById("reader").innerHTML =
-          '<div style="padding:18px;font-size:13px;color:#664952;text-align:center;">Kamera belum aktif (normal jika dibuka dari file lokal). Gunakan input kode manual di bawah, atau upload ke HTTPS untuk tes kamera HP.</div>';
+          '<div style="padding:18px;font-size:13px;color:#664952;text-align:center;">Kamera belum aktif. Gunakan input kode manual di bawah atau pastikan akses kamera diizinkan.</div>';
       });
     }
 
