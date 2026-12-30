@@ -109,6 +109,16 @@
       padding: 4px 6px;
       cursor: pointer;
     }
+    .upload-box {
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px dashed var(--border);
+      background: #fff;
+    }
+    .upload-box input[type="file"] {
+      width: 100%;
+      font-size: 13px;
+    }
     .check-row {
       display: flex;
       align-items: center;
@@ -298,7 +308,6 @@
     .pill-no { background: #f3f4f6; color: #6b7280; }
     .btn-sm { padding: 5px 9px; font-size: 11px; border-radius: 8px; }
 
-    /* TOAST (pengganti alert) */
     .toast-wrap {
       position: fixed;
       right: 18px;
@@ -369,7 +378,6 @@
         <button type="button" class="tab-btn" data-tab="settings">Pengaturan Acara</button>
       </div>
 
-      <!-- TAB REKAP -->
       <div id="tabRekap">
         <div class="stats-grid">
           <div class="stat-box">
@@ -431,7 +439,6 @@
         </div>
       </div>
 
-      <!-- TAB PENGATURAN ACARA -->
       <div id="tabSettings" style="display:none;">
         <form id="settingsForm">
           <div class="settings-grid">
@@ -460,6 +467,12 @@
 
               <label for="avatarUrl">URL Foto / Logo Pasangan</label>
               <input id="avatarUrl" type="text" placeholder="https://..." />
+
+              <label for="avatarFile">Atau Upload Foto / Logo (Storage)</label>
+              <div class="upload-box">
+                <input id="avatarFile" type="file" accept="image/*" />
+                <small id="uploadStatus" style="display:block;margin-top:6px;color:var(--muted);">Belum ada file dipilih.</small>
+              </div>
 
               <label class="check-row">
                 <input id="guestbookEnabled" type="checkbox" checked />
@@ -517,6 +530,8 @@
     const loginView = document.getElementById("loginView");
     const appView = document.getElementById("appView");
     const loginError = document.getElementById("loginError");
+    const avatarFileInput = document.getElementById("avatarFile");
+    const uploadStatus = document.getElementById("uploadStatus");
 
     function showToast(type, message) {
       const wrap = document.getElementById("toastWrap");
@@ -595,6 +610,41 @@
     document.getElementById("btnLogout").addEventListener("click", async () => {
       await db.auth.signOut();
       setAuthenticatedUI(null);
+    });
+
+    avatarFileInput.addEventListener("change", async () => {
+      const file = avatarFileInput.files && avatarFileInput.files[0];
+      if (!file) return;
+
+      if (file.size > 3 * 1024 * 1024) {
+        showToast("err", "Ukuran foto maksimal 3 MB.");
+        avatarFileInput.value = "";
+        return;
+      }
+
+      const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const filePath = `couple/avatar-${Date.now()}.${ext}`;
+      uploadStatus.textContent = "Mengunggah foto ke Storage...";
+
+      const { error: upErr } = await db.storage
+        .from("wedding-assets")
+        .upload(filePath, file, { upsert: true, contentType: file.type });
+
+      if (upErr) {
+        uploadStatus.textContent = "Gagal upload.";
+        showToast("err", "Upload gagal: " + upErr.message);
+        return;
+      }
+
+      const { data: pubData } = db.storage
+        .from("wedding-assets")
+        .getPublicUrl(filePath);
+
+      if (pubData && pubData.publicUrl) {
+        document.getElementById("avatarUrl").value = pubData.publicUrl;
+        uploadStatus.textContent = `Terunggah: ${file.name} (klik Simpan Pengaturan untuk menerapkan)`;
+        showToast("ok", "Foto berhasil diunggah ke Storage.");
+      }
     });
 
     document.getElementById("settingsForm").addEventListener("submit", async (e) => {
