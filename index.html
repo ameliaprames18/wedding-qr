@@ -254,7 +254,16 @@
 
       const qrBox = document.getElementById("qrcode");
       qrBox.innerHTML = "";
-      new QRCode(qrBox, { text: ticket_code, width: 180, height: 180 });
+      if (window.QRCode) {
+        new QRCode(qrBox, { text: ticket_code, width: 180, height: 180 });
+      } else {
+        const img = document.createElement("img");
+        img.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(ticket_code)}`;
+        img.width = 180;
+        img.height = 180;
+        img.alt = ticket_code;
+        qrBox.appendChild(img);
+      }
 
       ticketEl.style.display = "block";
       form.reset();
