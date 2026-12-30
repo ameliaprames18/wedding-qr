@@ -133,6 +133,7 @@
     <div id="result" class="result"></div>
 
     <div class="stats">
+      <span id="statRegistered">Tamu terdaftar: memuat...</span>
       <span id="statSouvenir">Souvenir: memuat...</span>
       <span id="statConsumption">Konsumsi: memuat...</span>
     </div>
@@ -195,6 +196,10 @@
         .select("category, souvenir_claimed, consumption_claimed");
       if (error || !data) return;
 
+      const totalRegistered = data.length;
+      const vipCount = data.filter((r) => r.category === "VIP").length;
+      const regCount = totalRegistered - vipCount;
+
       const vipClaimed = data.filter((r) => r.category === "VIP" && r.souvenir_claimed).length;
       const regClaimed = data.filter((r) => r.category !== "VIP" && r.souvenir_claimed).length;
       const cCount = data.filter((r) => r.consumption_claimed).length;
@@ -202,6 +207,8 @@
       const sisaVip = Math.max(stockVip - vipClaimed, 0);
       const sisaReg = Math.max(stockReguler - regClaimed, 0);
 
+      document.getElementById("statRegistered").innerHTML =
+        `Tamu terdaftar: <b>${totalRegistered}</b> (VIP: <b>${vipCount}</b> &bull; Reguler: <b>${regCount}</b>)`;
       document.getElementById("statSouvenir").innerHTML =
         `Sisa Souvenir VIP: <b>${sisaVip}</b>/${stockVip} &bull; Reguler: <b>${sisaReg}</b>/${stockReguler}`;
       document.getElementById("statConsumption").innerHTML =
